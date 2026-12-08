@@ -51,6 +51,36 @@ public class TomlCatalogPluginTests
         Assert.Equal(new[] { firstNodeId, secondNodeId }, written.Select(row => row["nodeId"]).ToArray());
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task WriteAsync_PreservesDocumentSchemaAndOptionalFields(bool includeRow)
+    {
+        var rows = new List<Dictionary<string, object?>>();
+        if (includeRow)
+        {
+            rows.Add(new() { ["nodeId"] = "file", ["sizeBytes"] = 42, ["parentId"] = null });
+        }
+
+        await using var target = new MemoryStream();
+        var result = await new TomlCatalogPlugin().WriteAsync(new FileFormatWriteRequest
+        {
+            FormatId = "skycd-toml",
+            Target = target,
+            Payload = rows
+        });
+
+        Assert.True(result.Success, result.Error);
+        var expected = new[] { "[schema]", "version = \"skycd.catalog.v1\"", "hierarchy = \"adjacency-list\"" };
+        if (includeRow)
+        {
+            expected = [.. expected, "[[nodes]]", "nodeId = \"file\"", "sizeBytes = \"42\""];
+        }
+
+        var content = System.Text.Encoding.UTF8.GetString(target.ToArray()).ReplaceLineEndings("\n");
+        Assert.Equal(string.Join("\n", expected) + "\n", content);
+    }
+
     private static List<Dictionary<string, string?>> ParseRows(Stream output)
     {
         using var reader = new StreamReader(output);
