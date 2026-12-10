@@ -1,37 +1,34 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Threading;
+using System.Threading.Tasks;
 using SkyCD.Plugin.FileFormat.Toml.Export.Models;
+using SkyCD.SDK.Capabilities.Catalog;
 
 namespace SkyCD.Plugin.FileFormat.Toml.Export.Export;
 
 internal static class CatalogExportRows
 {
-    public static IReadOnlyList<CatalogExportRow> Prepare(
-        IEnumerable<IReadOnlyDictionary<string, object?>> rows,
-        bool preserveInputOrder,
-        CancellationToken cancellationToken)
+    public static async Task<IReadOnlyList<CatalogExportRow>> PrepareAsync(
+        IAsyncEnumerable<CatalogRecord> records, CancellationToken cancellationToken)
     {
-        var prepared = rows.Select(row =>
+        var rows = new List<CatalogExportRow>();
+        await foreach (var record in records.WithCancellation(cancellationToken))
         {
             cancellationToken.ThrowIfCancellationRequested();
-            return new CatalogExportRow
+            rows.Add(new CatalogExportRow
             {
-                NodeId = ReadField(row, "nodeId"),
-                ParentId = ReadField(row, "parentId"),
-                Kind = ReadField(row, "kind"),
-                Name = ReadField(row, "name"),
-                SizeBytes = ReadField(row, "sizeBytes"),
-                ContentsState = ReadField(row, "contentsState")
-            };
-        });
+                NodeId = record.Id,
+                ParentId = record.ParentId,
+                Kind = record.Kind.ToString().ToLowerInvariant(),
+                Name = record.Name,
+                SizeBytes = record.Size.ToString(CultureInfo.InvariantCulture),
+                ContentsState = record.ContentsState.ToString()
+            });
+        }
 
-        return preserveInputOrder
-            ? prepared.ToList()
-            : prepared.OrderBy(static row => row.NodeId, StringComparer.Ordinal).ToList();
+        return rows.OrderBy(static row => row.NodeId, StringComparer.Ordinal).ToList();
     }
-
-    private static string? ReadField(IReadOnlyDictionary<string, object?> row, string name) =>
-        row.TryGetValue(name, out var value) ? value?.ToString() : null;
 }
