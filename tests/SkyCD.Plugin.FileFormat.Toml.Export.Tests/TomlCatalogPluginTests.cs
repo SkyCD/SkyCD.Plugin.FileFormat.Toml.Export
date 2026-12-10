@@ -3,6 +3,7 @@ using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using SkyCD.Plugin.FileFormat.Toml.Export;
+using SkyCD.SDK.Capabilities.Catalog;
 using SkyCD.SDK.Capabilities.FileFormats;
 using Tomlyn;
 using Tomlyn.Model;
@@ -15,7 +16,8 @@ public class TomlCatalogPluginTests
     [Fact]
     public void SupportedFormat_ExposesTomlExportMetadata()
     {
-        var format = new TomlCatalogPlugin().SupportedFormat;
+        var exporter = Assert.IsAssignableFrom<IFileExporter>(new TomlCatalogPlugin());
+        var format = exporter.SupportedFormat;
 
         Assert.Equal("skycd-toml", format.FormatId);
         Assert.Contains(".toml", format.Extensions);
@@ -23,32 +25,35 @@ public class TomlCatalogPluginTests
         Assert.True(format.CanWrite);
     }
 
-    [Theory]
-    [InlineData(false, "alpha", "beta")]
-    [InlineData(true, "beta", "alpha")]
-    public async Task WriteAsync_OrdersRowsByNodeIdUnlessInputOrderIsPreserved(
-        bool preserveInputOrder, string firstNodeId, string secondNodeId)
+    [Fact]
+    public async Task WriteAsync_OrdersRowsByNodeId()
     {
-        var rows = new List<Dictionary<string, object?>>
+        var records = new[]
         {
-            new() { ["nodeId"] = "beta", ["kind"] = "file", ["name"] = "B.txt" },
-            new() { ["nodeId"] = "alpha", ["kind"] = "file", ["name"] = "A.txt" }
+            new CatalogRecord("beta", "B.txt", CatalogRecordKind.File) { ParentId = "alpha", Size = 24 },
+            new CatalogRecord("alpha", "A.txt", CatalogRecordKind.File)
         };
         var plugin = new TomlCatalogPlugin();
-        await using var target = new MemoryStream();
-
-        var write = await plugin.WriteAsync(new FileFormatWriteRequest
+        var directory = Directory.CreateTempSubdirectory("skycd-toml-tests-");
+        try
         {
-            FormatId = "skycd-toml",
-            Target = target,
-            Payload = rows,
-            PreserveInputOrder = preserveInputOrder
-        });
-        Assert.True(write.Success, write.Error);
+            var target = Path.Combine(directory.FullName, "catalog.toml");
+            var bytes = await plugin.WriteAsync(target, records.ToAsyncEnumerable());
 
-        target.Position = 0;
-        var written = ParseRows(target);
-        Assert.Equal(new[] { firstNodeId, secondNodeId }, written.Select(row => row["nodeId"]).ToArray());
+            Assert.Equal(new FileInfo(target).Length, bytes);
+            await using var output = File.OpenRead(target);
+            var written = ParseRows(output);
+            Assert.Equal(new[] { "alpha", "beta" }, written.Select(row => row["nodeId"]));
+            var beta = Assert.Single(written, row => row["nodeId"] == "beta");
+            Assert.Equal("alpha", beta["parentId"]);
+            Assert.Equal("file", beta["kind"]);
+            Assert.Equal("B.txt", beta["name"]);
+            Assert.Equal("24", beta["sizeBytes"]);
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
     }
 
     [Theory]
@@ -56,29 +61,35 @@ public class TomlCatalogPluginTests
     [InlineData(true)]
     public async Task WriteAsync_PreservesDocumentSchemaAndOptionalFields(bool includeRow)
     {
-        var rows = new List<Dictionary<string, object?>>();
-        if (includeRow)
+        CatalogRecord[] records = includeRow
+            ? [new("file", "Test\uFFFD.txt", CatalogRecordKind.File) { Size = 42 }]
+            : [];
+        var directory = Directory.CreateTempSubdirectory("skycd-toml-tests-");
+        try
         {
-            rows.Add(new() { ["nodeId"] = "file", ["sizeBytes"] = 42, ["parentId"] = null });
+            var target = Path.Combine(directory.FullName, "catalog.toml");
+            await new TomlCatalogPlugin().WriteAsync(target, records.ToAsyncEnumerable());
+            var toml = await File.ReadAllTextAsync(target);
+            var model = TomlSerializer.Deserialize<TomlTable>(toml)!;
+            var schema = Assert.IsType<TomlTable>(model["schema"]);
+            Assert.Equal("skycd.catalog.v1", schema["version"]);
+            Assert.Equal("adjacency-list", schema["hierarchy"]);
+            if (includeRow)
+            {
+                var node = Assert.Single(Assert.IsType<TomlTableArray>(model["nodes"]));
+                Assert.Equal("42", node["sizeBytes"]);
+                Assert.Equal("Test\uFFFD.txt", node["name"]);
+                Assert.False(node.ContainsKey("parentId"));
+            }
+            else
+            {
+                Assert.False(model.ContainsKey("nodes"));
+            }
         }
-
-        await using var target = new MemoryStream();
-        var result = await new TomlCatalogPlugin().WriteAsync(new FileFormatWriteRequest
+        finally
         {
-            FormatId = "skycd-toml",
-            Target = target,
-            Payload = rows
-        });
-
-        Assert.True(result.Success, result.Error);
-        var expected = new[] { "[schema]", "version = \"skycd.catalog.v1\"", "hierarchy = \"adjacency-list\"" };
-        if (includeRow)
-        {
-            expected = [.. expected, "[[nodes]]", "nodeId = \"file\"", "sizeBytes = \"42\""];
+            directory.Delete(recursive: true);
         }
-
-        var content = System.Text.Encoding.UTF8.GetString(target.ToArray()).ReplaceLineEndings("\n");
-        Assert.Equal(string.Join("\n", expected) + "\n", content);
     }
 
     private static List<Dictionary<string, string?>> ParseRows(Stream output)
