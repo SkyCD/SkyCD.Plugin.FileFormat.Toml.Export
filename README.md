@@ -1,42 +1,99 @@
-# SkyCD.Plugin.FileFormat.Toml.Export
+[![License](https://img.shields.io/github/license/SkyCD/SkyCD.Plugin.FileFormat.Toml.Export?style=flat-square)](LICENSE)
+[![Latest release](https://img.shields.io/github/v/release/SkyCD/SkyCD.Plugin.FileFormat.Toml.Export?style=flat-square)](https://github.com/SkyCD/SkyCD.Plugin.FileFormat.Toml.Export/releases)
+[![Build status](https://img.shields.io/github/actions/workflow/status/SkyCD/SkyCD.Plugin.FileFormat.Toml.Export/plugin-tests.yml?branch=main&style=flat-square)](https://github.com/SkyCD/SkyCD.Plugin.FileFormat.Toml.Export/actions/workflows/plugin-tests.yml?branch=main)
+[![Downloads](https://img.shields.io/github/downloads/SkyCD/SkyCD.Plugin.FileFormat.Toml.Export/total?style=flat-square)](https://github.com/SkyCD/SkyCD.Plugin.FileFormat.Toml.Export/releases)
+[![SkyCD v3.0+](https://img.shields.io/badge/SkyCD-v3.0%2B-blue?style=flat-square)](https://github.com/SkyCD/SkyCD/releases)
 
-Adds the **SkyCD TOML** export format to SkyCD 3.0. It writes the full catalog hierarchy as
-`*.toml` and is export-only, so SkyCD never opens TOML catalogs through it.
+# TOML Catalog Export
 
-Install **TOML Catalog Export** from **Options → Plugins → Browse** and restart SkyCD.
+This plugin adds a [TOML](https://toml.io) export format to SkyCD: it saves your catalog as a
+`.toml` file. TOML is a plain-text format that stores data as key-value pairs in sections and
+lists, so the file opens in any text editor and many other tools can read it. Keep the export as
+a backup of your catalog, share it, or process it in your own scripts. The plugin only writes
+files; SkyCD does not open TOML catalogs through it.
 
-To build, install the .NET 10 SDK and configure the SkyCD GitHub Packages source with a
-credential that has `read:packages` access.
+## What the export contains
 
-The project and its assets live under `src/SkyCD.Plugin.FileFormat.Toml.Export/`.
+The file has two parts:
 
-```sh
-dotnet restore src/SkyCD.Plugin.FileFormat.Toml.Export/SkyCD.Plugin.FileFormat.Toml.Export.csproj --locked-mode
-dotnet pack src/SkyCD.Plugin.FileFormat.Toml.Export/SkyCD.Plugin.FileFormat.Toml.Export.csproj -c Release --no-restore
+- A `[schema]` table that identifies the format: `version = "skycd.catalog.v1"` and
+  `hierarchy = "adjacency-list"`. The hierarchy is a flat list of entries; the folder tree is
+  preserved through `parentId` references instead of nested tables.
+- A `[[nodes]]` list with one table per catalog entry, sorted by entry id. SkyCD writes every
+  entry of the open catalog, so browser filters and selections do not change the file.
+
+Each entry table carries these fields:
+
+- `nodeId`: the entry identifier.
+- `parentId`: the identifier of the parent entry. Root-level entries have no `parentId` field.
+- `kind`: the entry kind in lowercase: `file`, `folder`, `media`, `networkfolder` or
+  `networkresource`.
+- `name`: the entry name.
+- `sizeBytes`: the size in bytes as text, without thousands separators.
+- `contentsState`: how completely the entry contents were scanned: `Known`, `NotScanned` or
+  `Incomplete`.
+
+Text values are written as quoted TOML strings, so characters that need escaping are escaped.
+The file is UTF-8 text without a byte order mark. An empty catalog writes only the `[schema]`
+table; the `nodes` list is left out.
+
+A short excerpt:
+
+```toml
+[schema]
+version = "skycd.catalog.v1"
+hierarchy = "adjacency-list"
+
+[[nodes]]
+nodeId = "disc-1"
+kind = "media"
+name = "Greatest Hits"
+sizeBytes = "0"
+contentsState = "Known"
 ```
 
-## Standalone tests
+## Not supported
 
-~~~sh
-dotnet test tests/SkyCD.Plugin.FileFormat.Toml.Export.Tests/SkyCD.Plugin.FileFormat.Toml.Export.Tests.csproj -c Release
-~~~
+- SkyCD cannot open `.toml` files through this plugin. It is an export-only format.
+- The file holds only the fields listed above. Statuses and custom properties assigned to
+  entries are not written.
+- The schema version is fixed at `skycd.catalog.v1` and the export has no options; the
+  structure cannot be changed.
 
-## Host integration tests
+## Installation
 
-The **SkyCD host integration** workflow runs on pull requests and can also be started from the
-Actions tab. It builds this checkout and runs the corresponding SkyCD host tests.
+### From the SkyCD marketplace (recommended)
 
-To run locally, check out SkyCD beside this repository. From this repository:
+1. Open SkyCD and go to **Options → Plugins**.
+2. Search for "TOML Catalog Export" in the marketplace and choose **Install**.
+3. SkyCD activates the plugin; restart is not required.
 
-```sh
-pwsh -File ../SkyCD/tools/scripts/ci/test-standalone-plugin.ps1 -PluginProject src/SkyCD.Plugin.FileFormat.Toml.Export/SkyCD.Plugin.FileFormat.Toml.Export.csproj
-```
+### Manual installation
 
-## Releases
+1. Download the latest `SkyCD.Plugin.FileFormat.Toml.Export.<version>.nupkg` from the
+   [releases page](https://github.com/SkyCD/SkyCD.Plugin.FileFormat.Toml.Export/releases).
+2. A `.nupkg` file is a ZIP archive: extract it and copy the files under `lib/net10.0` into a
+   new folder under your SkyCD plugin folder (set under **Options → Plugins → Plugin folder**).
+3. In **Options → Plugins**, rescan the plugin folder if SkyCD does not pick the plugin up.
 
-After a version bump merges, tag the commit with the package version prefixed by `v`. GitHub
-Actions builds the package, publishes it to GitHub Packages, and attaches it to the GitHub
-Release. The Pages workflow regenerates the marketplace manifest and the NuGet registration feed
-from published releases.
+## Usage
 
-[Marketplace manifest](https://skycd.github.io/SkyCD.Plugin.FileFormat.Toml.Export/plugins.json) · [NuGet service index](https://skycd.github.io/SkyCD.Plugin.FileFormat.Toml.Export/index.json)
+1. Open SkyCD and load a catalog.
+2. Choose **File → Export...**.
+3. In the save dialog, pick the **SkyCD TOML catalog export** file type and choose a location,
+   for example `catalog.toml`. SkyCD writes the file and remembers the format you used last.
+
+## Contributing
+
+- Report bugs and request features through
+  [GitHub Issues](https://github.com/SkyCD/SkyCD.Plugin.FileFormat.Toml.Export/issues).
+- To add a feature or fix a bug, fork the repository and open a pull request against `main`.
+- Development setup: the current .NET SDK and access to the SkyCD GitHub Packages feed. This
+  repository builds from published packages only, so no SkyCD host checkout is needed.
+- Build and test:
+  ```sh
+  dotnet build src/SkyCD.Plugin.FileFormat.Toml.Export/SkyCD.Plugin.FileFormat.Toml.Export.csproj -c Release
+  dotnet test tests/SkyCD.Plugin.FileFormat.Toml.Export.Tests/SkyCD.Plugin.FileFormat.Toml.Export.Tests.csproj -c Release
+  ```
+
+The plugin is licensed under the MIT license; see [LICENSE](LICENSE).
