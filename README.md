@@ -95,5 +95,3 @@ contentsState = "Known"
   dotnet build src/SkyCD.Plugin.FileFormat.Toml.Export/SkyCD.Plugin.FileFormat.Toml.Export.csproj -c Release
   dotnet test tests/SkyCD.Plugin.FileFormat.Toml.Export.Tests/SkyCD.Plugin.FileFormat.Toml.Export.Tests.csproj -c Release
   ```
-
-The plugin is licensed under the MIT license; see [LICENSE](LICENSE).
