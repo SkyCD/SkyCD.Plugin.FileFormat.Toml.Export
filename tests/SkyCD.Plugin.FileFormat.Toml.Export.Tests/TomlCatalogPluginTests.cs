@@ -1,3 +1,4 @@
+using SkyCD.Testing;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -38,7 +39,7 @@ public class TomlCatalogPluginTests
         try
         {
             var target = Path.Combine(directory.FullName, "catalog.toml");
-            var bytes = await plugin.WriteAsync(target, records.ToAsyncEnumerable());
+            var bytes = await plugin.WriteAsync(target, new InMemoryCatalogRepository(records));
 
             Assert.Equal(new FileInfo(target).Length, bytes);
             await using var output = File.OpenRead(target);
@@ -68,7 +69,7 @@ public class TomlCatalogPluginTests
         try
         {
             var target = Path.Combine(directory.FullName, "catalog.toml");
-            await new TomlCatalogPlugin().WriteAsync(target, records.ToAsyncEnumerable());
+            await new TomlCatalogPlugin().WriteAsync(target, new InMemoryCatalogRepository(records));
             var toml = await File.ReadAllTextAsync(target);
             var model = TomlSerializer.Deserialize<TomlTable>(toml)!;
             var schema = Assert.IsType<TomlTable>(model["schema"]);
