@@ -22,5 +22,6 @@
     <ItemGroup>
         <AssemblyMetadata Include="AuthorUrl" Value="https://sourceforge.net/projects/skycd/"/>
         <None Include="../../README.md;../../LICENSE" Pack="true" PackagePath="/" />
+        <None Include="../../third-party-licenses/**" Pack="true" PackagePath="third-party-licenses/" />
     </ItemGroup>
 </Project>

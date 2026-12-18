@@ -83,6 +83,12 @@ contentsState = "Known"
 3. In the save dialog, pick the **SkyCD TOML catalog export** file type and choose a location,
    for example `catalog.toml`. SkyCD writes the file and remembers the format you used last.
 
+## License
+
+[MIT](LICENSE). Bundled dependencies retain their own licenses:
+
+- [Tomlyn](third-party-licenses/Tomlyn) (BSD-2-Clause)
+
 ## Contributing
 
 - Report bugs and request features through
