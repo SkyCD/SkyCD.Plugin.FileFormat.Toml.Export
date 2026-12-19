@@ -11,7 +11,7 @@
         <Nullable>enable</Nullable>
         <Company>SkyCD</Company>
         <Authors>SkyCD</Authors>
-        <AssemblyTitle>SkyCD TOML Export</AssemblyTitle>
+        <AssemblyTitle>TOML Catalog Export</AssemblyTitle>
         <Description>Exports catalogs in the SkyCD TOML format.</Description>
         <Version>0.1.3</Version>
         <PackageReadmeFile>README.md</PackageReadmeFile>
