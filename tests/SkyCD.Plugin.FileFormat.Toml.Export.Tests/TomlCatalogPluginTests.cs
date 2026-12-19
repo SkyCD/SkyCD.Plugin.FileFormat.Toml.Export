@@ -1,4 +1,5 @@
 using SkyCD.Testing;
+using SkyCD.SDK.Models;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -31,8 +32,8 @@ public class TomlCatalogPluginTests
     {
         var records = new[]
         {
-            new CatalogRecord("beta", "B.txt", CatalogRecordKind.File) { ParentId = "alpha", Size = 24 },
-            new CatalogRecord("alpha", "A.txt", CatalogRecordKind.File)
+            new CatalogItem("beta", "B.txt", CatalogItemKind.File) { ParentId = "alpha", Size = 24 },
+            new CatalogItem("alpha", "A.txt", CatalogItemKind.File)
         };
         var plugin = new TomlCatalogPlugin();
         var directory = Directory.CreateTempSubdirectory("skycd-toml-tests-");
@@ -62,8 +63,8 @@ public class TomlCatalogPluginTests
     [InlineData(true)]
     public async Task WriteAsync_PreservesDocumentSchemaAndOptionalFields(bool includeRow)
     {
-        CatalogRecord[] records = includeRow
-            ? [new("file", "Test\uFFFD.txt", CatalogRecordKind.File) { Size = 42 }]
+        CatalogItem[] records = includeRow
+            ? [new("file", "Test\uFFFD.txt", CatalogItemKind.File) { Size = 42 }]
             : [];
         var directory = Directory.CreateTempSubdirectory("skycd-toml-tests-");
         try

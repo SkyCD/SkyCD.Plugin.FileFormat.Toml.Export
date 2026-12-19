@@ -1,4 +1,5 @@
 using System;
+using SkyCD.SDK.Models;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -12,7 +13,7 @@ namespace SkyCD.Plugin.FileFormat.Toml.Export.Export;
 internal static class CatalogExportRows
 {
     public static async Task<IReadOnlyList<CatalogExportRow>> PrepareAsync(
-        IAsyncEnumerable<CatalogRecord> records, CancellationToken cancellationToken)
+        IAsyncEnumerable<CatalogItem> records, CancellationToken cancellationToken)
     {
         var rows = new List<CatalogExportRow>();
         await foreach (var record in records.WithCancellation(cancellationToken))
