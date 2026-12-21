@@ -1,12 +1,12 @@
 using SkyCD.Testing;
-using SkyCD.SDK.Models;
+using SkyCD.SDK.Database.Catalog.Items;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using SkyCD.Plugin.FileFormat.Toml.Export;
-using SkyCD.SDK.Capabilities.Catalog;
-using SkyCD.SDK.Capabilities.FileFormats;
+
+using SkyCD.SDK.FileFormats.Writing;
 using Tomlyn;
 using Tomlyn.Model;
 using Xunit;
@@ -18,7 +18,7 @@ public class TomlCatalogPluginTests
     [Fact]
     public void SupportedFormat_ExposesTomlExportMetadata()
     {
-        var exporter = Assert.IsAssignableFrom<IFileExporter>(new TomlCatalogPlugin());
+        var exporter = Assert.IsAssignableFrom<IFileExporterCapability>(new TomlCatalogPlugin());
         var format = exporter.SupportedFormat;
 
         Assert.Equal("skycd-toml", format.FormatId);
